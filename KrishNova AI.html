@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>KrishNova AI</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g1' x1='0' x2='1' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%2310B981'/%3E%3Cstop offset='1' stop-color='%231AF7A7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='10' fill='url(%23g1)'/%3E%3Cpath d='M20 28c2-8 12-10 18-6 6 4 6 12 0 16-6 4-16 2-20-4-2-3-2-6 2-6z' fill='%23fff' opacity='0.95'/%3E%3C/svg%3E">
+    
+    <style>
+        :root {
+            --accent: #10B981; /* A bright green */
+            --accent-light: #1AF7A7;
+            --bg-glass: rgba(0, 0, 0, 0.25);
+            --card-glass: rgba(255, 255, 255, 0.1);
+            --border-glass: rgba(255, 255, 255, 0.2);
+            --text: #ffffff;
+            --muted: #c0c0c0;
+            --sidebar-width: 260px;
+        }
+        html, body {
+            height: 100%; width: 100%; margin: 0; padding: 0; overflow: hidden; color: var(--text);
+            -webkit-font-smoothing: antialiased; background-image: url('https://i.ibb.co/3k81jM7/bg.png');
+            background-size: cover; background-position: center center; background-repeat: no-repeat; background-attachment: fixed;
+        }
+        * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+        #splashScreen {
+            position: fixed; inset: 0; background: #0a0a0a; display: flex; align-items: center; justify-content: center;
+            font-size: 24px; font-weight: 600; color: #fff; z-index: 10000; opacity: 1;
+            transition: opacity 0.5s ease-out; pointer-events: none;
+        }
+        .app-container { width: 100vw; height: 100dvh; display: flex; }
+        #chat-history-sidebar {
+            width: var(--sidebar-width); height: 100%; background: rgba(10, 10, 10, 0.5);
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border-right: 1px solid var(--border-glass); display: flex; flex-direction: column;
+            padding: 12px; transition: transform 0.3s ease-in-out;
+        }
+        #new-chat-btn {
+            background: var(--card-glass); border: 1px solid var(--border-glass); color: var(--text); padding: 12px;
+            border-radius: 8px; cursor: pointer; font-weight: 600; text-align: center; margin-bottom: 12px;
+            transition: background 0.2s ease;
+        }
+        #new-chat-btn:hover { background: rgba(255, 255, 255, 0.2); }
+        #chat-history-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+        .chat-history-item {
+            display: flex; align-items: center; justify-content: space-between; padding: 10px; border-radius: 6px;
+            cursor: pointer; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            margin-bottom: 4px; transition: background 0.2s ease;
+        }
+        .chat-history-item:hover { background: var(--card-glass); }
+        .chat-history-item.active { background: var(--accent); color: #000; font-weight: 600; }
+        .delete-chat-btn {
+            background: none; border: none; color: var(--muted); cursor: pointer; padding: 4px; display: none; /* Hidden by default */
+        }
+        .chat-history-item:hover .delete-chat-btn { display: inline-block; /* Show on hover */ }
+        .chat-history-item.active .delete-chat-btn { color: #000; }
+        .delete-chat-btn:hover { color: #ff4d4d; }
+        @media (max-width: 768px) {
+            #chat-history-sidebar { position: absolute; z-index: 1000; transform: translateX(calc(-1 * var(--sidebar-width))); }
+            #chat-history-sidebar.open { transform: translateX(0); }
+        }
+        .shell {
+            width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden;
+            background: rgba(20, 20, 20, 0.4); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); flex: 1;
+        }
+        .main-container { flex: 1; overflow: hidden; position: relative; }
+        .view { width: 100%; height: 100%; position: absolute; inset: 0; }
+        #homeView { overflow-y: auto; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+        #chatView { display: flex; flex-direction: column; }
+        .header {
+            display: flex; align-items: center; justify-content: space-between; padding: 12px 16px;
+            background: rgba(0, 0, 0, 0.2); border-bottom: 1px solid var(--border-glass);
+            flex-shrink: 0; flex-wrap: wrap; gap: 8px;
+        }
+        .headerLeft { display: flex; align-items: center; gap: 8px; }
+        #sidebar-toggle-btn {
+             display: none; /* Hidden by default */ background: none; border: none; color: var(--text);
+             cursor: pointer; padding: 4px;
+        }
+         @media (max-width: 768px) { #sidebar-toggle-btn { display: block; } }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logoBox { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+        .logoBox svg .pulse-path { animation: pulse-logo 2.5s infinite ease-in-out; transform-origin: center; }
+        @keyframes pulse-logo {
+            0%, 100% { transform: scale(1); opacity: 0.95; } 50% { transform: scale(0.9); opacity: 0.7; }
+        }
+        .brand h1 { margin: 0; font-size: 1.15rem; color: var(--text); }
+        .small { font-size: 0.8rem; color: var(--muted); }
+        .headerRight { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+        .headerBtn {
+            background: var(--card-glass); color: var(--text); padding: 8px 12px; border-radius: 8px;
+            border: 1px solid transparent; cursor: pointer; font-size: 0.8rem; font-weight: 500;
+            transition: all 0.2s ease; white-space: nowrap;
+        }
+        .headerBtn:hover { background: rgba(255, 255, 255, 0.2); border-color: var(--border-glass); }
+        .main-content-area {
+            flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; scroll-behavior: smooth;
+        }
+        .chatArea { padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+        .row { display: flex; align-items: flex-end; gap: 10px; }
+        .avatar {
+            width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 1rem; flex-shrink: 0; color: var(--text);
+        }
+        .avatar.user { background: linear-gradient(135deg, #007BFF, #00BFFF); }
+        .avatar.bot { background: linear-gradient(135deg, var(--accent), var(--accent-light)); color: #000; }
+        .bubble {
+            max-width: 80%; padding: 12px 16px; border-radius: 16px; line-height: 1.4;
+            font-size: 0.95rem; word-wrap: break-word;
+        }
+        .bubble.user { background: #007BFF; color: var(--text); margin-left: auto; border-bottom-right-radius: 6px; order: 2; }
+        .bubble.ai { background: var(--bg-glass); color: var(--text); margin-right: auto; border-bottom-left-radius: 6px; }
+        .row.user { justify-content: flex-end; }
+        .ts { font-size: 0.75rem; color: var(--muted); margin-top: -4px; margin-bottom: 8px; padding: 0 48px; }
+        .ts.user { text-align: right; }
+        .ts.ai { text-align: left; }
+        .bubble.typing { display: flex; align-items: center; gap: 5px; padding: 14px 16px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--muted); animation: typing-bounce 1.2s infinite ease-in-out; }
+        .dot:nth-child(2) { animation-delay: -0.2s; }
+        .dot:nth-child(3) { animation-delay: -0.4s; }
+        @keyframes typing-bounce { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+        .infoSections {
+            padding: 24px 16px; background: rgba(0, 0, 0, 0.2); border-top: 1px solid var(--border-glass); color: var(--text);
+        }
+        .infoSections section {
+            margin-bottom: 24px; padding: 16px; background: var(--card-glass); border-radius: 12px;
+            border: 1px solid var(--border-glass);
+        }
+        .infoSections h2 { margin-top: 0; color: var(--accent-light); border-bottom: 1px solid var(--accent); padding-bottom: 8px; }
+        .infoSections p { line-height: 1.6; color: var(--muted); margin-bottom: 0; }
+        .infoSections p a { color: var(--accent-light); text-decoration: none; }
+        .infoSections p a:hover { text-decoration: underline; }
+        .input-area-container {
+            padding: 12px; border-top: 1px solid var(--border-glass); background: rgba(0, 0, 0, 0.3); flex-shrink: 0;
+        }
+        #attachment-preview-container { display: flex; gap: 8px; margin-bottom: 8px; }
+        .attachment-preview { position: relative; }
+        .attachment-preview img { width: 50px; height: 50px; border-radius: 6px; object-fit: cover; }
+        .remove-attachment-btn {
+            position: absolute; top: -5px; right: -5px; background: #000; color: #fff; border: none; border-radius: 50%;
+            width: 18px; height: 18px; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center;
+        }
+        .inputBar { display: flex; gap: 10px; align-items: center; }
+        .input {
+            flex: 1; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--border-glass); font-size: 15px;
+            background: var(--card-glass); color: var(--text); outline: none; transition: all 0.2s ease;
+        }
+        .input::placeholder { color: var(--muted); }
+        .input:focus { background: rgba(255, 255, 255, 0.15); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3); }
+        .input-icon-btn {
+            background: none; border: none; color: var(--muted); cursor: pointer; padding: 8px; transition: color 0.2s ease;
+        }
+        .input-icon-btn:hover { color: var(--text); }
+        .input-icon-btn.active { color: #ff4d4d; }
+        #file-input { display: none; }
+        .sendBtn {
+            background: var(--accent); color: #000; padding: 10px 16px; border-radius: 999px; border: none; cursor: pointer;
+            font-weight: 700; font-size: 15px; transition: all 0.2s ease; box-shadow: 0 4px 15px rgba(16, 185, 129, 0.2);
+        }
+        .sendBtn:hover { background: var(--accent-light); box-shadow: 0 6px 20px rgba(26, 247, 167, 0.3); }
+        .sendBtn:disabled { background: #555; color: #999; cursor: not-allowed; box-shadow: none; }
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center;
+            z-index: 999; transition: opacity 0.3s ease;
+        }
+        .overlay[aria-hidden="true"] { display: none; }
+        .modal {
+            width: 92%; max-width: 500px; background: rgba(40, 40, 40, 0.8); backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px); border: 1px solid var(--border-glass); border-radius: 12px;
+            padding: 24px; box-shadow: 0 22px 48px rgba(0, 0, 0, 0.4); color: var(--text);
+        }
+        .modal h3 { margin-top: 0; font-size: 1.5rem; color: var(--text); }
+        .input.full { width: 100%; border-radius: 8px; margin-top: 16px; }
+        .btn-group { display: flex; gap: 10px; margin-top: 16px; }
+        .btn-primary {
+            flex: 1; background: var(--accent); color: #000; border: none; padding: 12px; border-radius: 8px;
+            cursor: pointer; font-weight: 600; font-size: 1rem; transition: all 0.2s ease;
+        }
+        .btn-primary:hover { background: var(--accent-light); }
+        .btn-ghost {
+            flex: 1; background: transparent; color: var(--text); border: 1px solid var(--border-glass); padding: 12px;
+            border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; transition: all 0.2s ease;
+        }
+        .btn-ghost:hover { background: var(--card-glass); border-color: #fff; }
+        .btn-group-vertical { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="splashScreen">🌌 KrishNova AI — Created by Krishraj Yadav</div>
+
+    <div class="app-container">
+        
+        <aside id="chat-history-sidebar">
+            <button id="new-chat-btn">+ New Chat</button>
+            <ul id="chat-history-list">
+                </ul>
+        </aside>
+
+        <div class="shell" role="application" aria-label="KrishNova AI Chat">
+            
+            <header class="header">
+                <div class="headerLeft">
+                    <button id="sidebar-toggle-btn" class="input-icon-btn" aria-label="Toggle chat history">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
+                    </button>
+                    <div class="brand">
+                        <div class="logoBox" aria-hidden="true">
+                            <svg width="40" height="40" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                <linearGradient id="g1-logo" x1="0" x2="1" y1="0" y2="1">
+                                  <stop offset="0" stop-color="var(--accent)"/>
+                                  <stop offset="1" stop-color="var(--accent-light)"/>
+                                </linearGradient>
+                              </defs>
+                               <rect x="2" y="2" width="60" height="60" rx="10" fill="url(#g1-logo)"/>
+                              <path class="pulse-path" d="M20 28c2-8 12-10 18-6 6 4 6 12 0 16-6 4-16 2-20-4-2-3-2-6 2-6z" fill="#fff" opacity="0.95"/>
+                             <circle cx="44" cy="20" r="2" fill="#fff" opacity="0.8"/>
+                              <circle cx="24" cy="20" r="2" fill="#fff" opacity="0.8"/>
+                            </svg>
+                       </div>
+                        <div>
+                            <h1>KrishNova AI</h1>
+                            <div class="small" id="userLabel">Loading...</div>
+                         </div>
+                    </div>
+                </div>
+
+                <div class="headerRight">
+                    <button class="headerBtn" id="btnNavHome">Home</button>
+                     <button class="headerBtn" id="btnNavChat">Chat</button>
+                    <button class="headerBtn" id="btnLoginEmailHeader">Log in with Email</button>
+                    <button class="headerBtn" id="btnFeedback">Feedback</button>
+                    <button class="headerBtn" id="btnInstall" style="display:none">Install</button>
+                    <button class="headerBtn" id="btnLogout">Logout</button>
+                 </div>
+            </header>
+
+            <div class="main-container">
+                <div id="homeView" class="view">
+                    <div id="infoSections" class="infoSections">
+                         <section><h2>About Us</h2><p>This AI helps users just like Gemini but it can't generate images yet. We will include image generation in its premium plan.</p></section>
+                        <section><h2>Why KrishNova AI</h2><p>KrishNova is designed to answer any question, explain any concept like a teacher, talk like a friend, provide code for coding, and give you a premium look in its free plan.</p></section>
+                        <section><h2>Contact Us</h2><p>Contact us at: <a href="mailto:krishrajyadav.ky35@gmail.com">krishrajyadav.ky35@gmail.com</a></p></section>
+                     </div>
+                </div>
+
+                <div id="chatView" class="view" style="display: none;">
+                    <div class="main-content-area" id="mainChatArea">
+                        <main id="chatArea" class="chatArea" role="log" aria-live="polite"></main>
+                     </div>
+                    
+                    <div class="input-area-container">
+                         <div id="attachment-preview-container"></div>
+                        <div class="inputBar" role="form">
+                            <label for="file-input" class="input-icon-btn" aria-label="Attach file">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                            </label>
+                             <input type="file" id="file-input" accept="image/*">
+                            
+                            <input id="userInput" class="input" placeholder="Ask me anything..." aria-label="Message input" />
+                 
+                            <button id="mic-btn" class="input-icon-btn" aria-label="Use voice">
+                             <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line></svg>
+                            </button>
+                 
+                            <button id="sendBtn" class="sendBtn" aria-label="Send Message">Send</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginModal" class="overlay" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+            <h3 id="loginTitle">Welcome to KrishNova AI</h3>
+            <div class="small" style="color:var(--muted); margin-top: 4px;">Enter your name to chat, or log in with your email.</div>
+            
+            <div class="btn-group" style="margin-top: 20px;">
+                <input id="usernameInput" class="input" placeholder="Enter your name..." style="flex: 2; border-radius: 8px;"/>
+                <button id="btnStartChat" class="btn-primary" style="flex: 1;">Chat</button>
+            </div>
+            
+            <div style="text-align: center; color: var(--muted); margin: 16px 0; font-size: 0.8rem;">OR</div>
+
+            <div class="btn-group-vertical" style="margin-top: 0;">
+                <button id="btnLoginWithEmail" class="btn-ghost">Login with Email ID (opens new tab)</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="renameModal" class="overlay" aria-hidden="true">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="renameTitle">
+            <h3 id="renameTitle">Rename Chat</h3>
+            <input id="renameInput" class="input full" placeholder="Enter new chat title..."/>
+            <div class="btn-group">
+                <button id="btnCancelRename" class="btn-ghost">Cancel</button>
+                <button id="btnSaveRename" class="btn-primary">Save</button>
+            </div>
+        </div>
+    </div>
+    <script>
+    /* ===================================================
+      API KEY
+      =================================================== */
+    // !! IMPORTANT: Replace this with your actual OpenRouter API key
+    const OPENROUTER_API_KEY = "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";
+
+    /* =========================
+      APP STATE
+      ========================= */
+    let state = {
+        user: null,
+        conversation: [],
+        attachedImage: null, // Holds Base64 string of attached image
+        chatHistory: {}, // Object to hold all chats
+        currentChatId: null, // ID of the currently active chat
+        chatTitles: {} // --- NEW: To store custom chat titles ---
+    };
+    let isCalling = false;
+    let typingBubble = null;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isListening = false;
+
+    /* =========================
+      DOM REFS
+      ========================= */
+    const loginModal = document.getElementById('loginModal');
+    const homeView = document.getElementById('homeView');
+    const chatView = document.getElementById('chatView');
+    const mainContentArea = document.getElementById('mainChatArea'); 
+    const chatArea = document.getElementById('chatArea');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const userLabel = document.getElementById('userLabel');
+    const btnNavHome = document.getElementById('btnNavHome');
+    const btnNavChat = document.getElementById('btnNavChat');
+    const btnLoginEmailHeader = document.getElementById('btnLoginEmailHeader');
+    const btnFeedback = document.getElementById('btnFeedback');
+    const btnInstall = document.getElementById('btnInstall');
+    const btnLogout = document.getElementById('btnLogout');
+    const btnStartChat = document.getElementById('btnStartChat');
+    const usernameInput = document.getElementById('usernameInput');
+    const btnLoginWithEmail = document.getElementById('btnLoginWithEmail');
+    const splashScreen = document.getElementById('splashScreen');
+    const sidebar = document.getElementById('chat-history-sidebar');
+    const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
+    const newChatBtn = document.getElementById('new-chat-btn');
+    const chatHistoryList = document.getElementById('chat-history-list');
+    const fileInput = document.getElementById('file-input');
+    const attachmentPreviewContainer = document.getElementById('attachment-preview-container');
+    const micBtn = document.getElementById('mic-btn');
+    // --- START: Rename Modal Refs ---
+    const renameModal = document.getElementById('renameModal');
+    const renameInput = document.getElementById('renameInput');
+    const btnCancelRename = document.getElementById('btnCancelRename');
+    const btnSaveRename = document.getElementById('btnSaveRename');
+    // --- END: Rename Modal Refs ---
+
+    /* =========================
+      INITIALIZATION & SPLASH
+      ========================= */
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            if (splashScreen) {
+                splashScreen.style.opacity = '0';
+                 splashScreen.addEventListener('transitionend', () => splashScreen.style.display = 'none');
+            }
+        }, 1500);
+    });
+    
+    setTimeout(() => {
+        const savedName = localStorage.getItem('kr_username');
+        if (savedName) {
+            proceedToChat(savedName);
+        } else {
+            loginModal.setAttribute('aria-hidden', 'false');
+            showView('home');
+        }
+    }, 2000);
+    
+    /* =========================
+      PWA INSTALL PROMPT
+      ========================= */
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (btnInstall) btnInstall.style.display = 'inline-block';
+    });
+    if (btnInstall) btnInstall.addEventListener('click', async () => {
+        if (!deferredPrompt) return;
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+        btnInstall.style.display = 'none';
+    });
+    
+    /* =========================
+      STORAGE HELPERS
+      ========================= */
+    function loadHistory() {
+        const raw = localStorage.getItem('kr_chat_history');
+        state.chatHistory = raw ? JSON.parse(raw) : {};
+    }
+
+    function saveHistory() {
+        if (state.currentChatId && state.conversation.length > 0) {
+            state.chatHistory[state.currentChatId] = state.conversation;
+        }
+        localStorage.setItem('kr_chat_history', JSON.stringify(state.chatHistory));
+    }
+
+    // --- START: Title Storage ---
+    function loadTitles() {
+        const raw = localStorage.getItem('kr_chat_titles');
+        state.chatTitles = raw ? JSON.parse(raw) : {};
+    }
+
+    function saveTitles() {
+        localStorage.setItem('kr_chat_titles', JSON.stringify(state.chatTitles));
+    }
+    // --- END: Title Storage ---
+
+    /* =========================
+      UI HELPERS
+      ========================= */
+    function showView(viewId) {
+        if (viewId === 'chat') {
+            homeView.style.display = 'none';
+            chatView.style.display = 'flex';
+            if (state.conversation.length > 1) scrollToBottom();
+        } else {
+            homeView.style.display = 'block';
+            chatView.style.display = 'none';
+        }
+        sidebar.classList.remove('open');
+    }
+
+    function setUserLabel() {
+        userLabel.textContent = state.user ? `Logged in as ${state.user.name}` : 'Not logged in';
+    }
+
+    function nowTs() { return Date.now(); }
+    function fmtTime(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+    
+    function scrollToBottom() {
+        mainContentArea.scrollTo({ top: mainContentArea.scrollHeight, behavior: 'smooth' });
+    }
+
+    /* =========================
+      CHAT HISTORY & SIDEBAR LOGIC
+      ========================= */
+
+    function renderChatHistorySidebar() {
+        chatHistoryList.innerHTML = '';
+
+        // --- START: MODIFIED ---
+        // Create a map of chat IDs to simple numbers (Chat 1, Chat 2, etc.)
+        const sortedChatIds = Object.keys(state.chatHistory)
+            .filter(chatId => state.chatHistory[chatId].length >= 2) // Only filter chats that will be shown
+            .sort((a,b) => a.split('_')[1] - b.split('_')[1]); // Sort by timestamp, oldest to newest
+
+        const chatIndexMap = {};
+        sortedChatIds.forEach((chatId, index) => {
+            chatIndexMap[chatId] = index + 1; // Map "chat_123" -> 1, "chat_124" -> 2
+        });
+        // --- END: MODIFIED ---
+
+
+        Object.keys(state.chatHistory).sort((a,b) => b.split('_')[1] - a.split('_')[1]).forEach(chatId => { // Iterate newest to oldest
+            const conversation = state.chatHistory[chatId];
+            if (conversation.length < 2) return; 
+
+            // --- START: MODIFIED TITLE LOGIC ---
+            let title = state.chatTitles[chatId]; // Check for custom title first
+
+            if (!title) { // If no custom title, generate one
+                const firstUserMessage = conversation.find(msg => msg.role === 'user');
+                title = `Chat ${chatIndexMap[chatId] || ''}`; // Default title like "Chat 1"
+                
+                if (firstUserMessage) {
+                    let inferredTitle = '';
+                    if (Array.isArray(firstUserMessage.content)) {
+                        const textPart = firstUserMessage.content.find(part => part.type === 'text');
+                        inferredTitle = textPart ? textPart.text.trim() : '';
+                        if (!inferredTitle && firstUserMessage.content.find(part => part.type === 'image_url')) {
+                            inferredTitle = 'Image Message'; 
+                        }
+                    } else if (typeof firstUserMessage.content === 'string') {
+                        inferredTitle = firstUserMessage.content.trim();
+                    }
+                    
+                    if (inferredTitle) {
+                        title = inferredTitle;
+                    }
+                }
+            }
+            // --- END: MODIFIED TITLE LOGIC ---
+
+            const li = document.createElement('li');
+            li.className = 'chat-history-item';
+            li.dataset.chatId = chatId;
+            if (chatId === state.currentChatId) {
+                li.classList.add('active');
+            }
+            
+            const titleSpan = document.createElement('span');
+            titleSpan.textContent = title.substring(0, 20) + (title.length > 20 ? '...' : '');
+            titleSpan.title = title; // --- NEW: Show full title on hover ---
+            
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-chat-btn';
+            deleteBtn.innerHTML = '&#x2715;';
+            deleteBtn.ariaLabel = 'Delete chat';
+            
+            li.appendChild(titleSpan);
+            li.appendChild(deleteBtn);
+            
+            li.addEventListener('click', (e) => {
+                if (e.target === deleteBtn) return;
+                handleSwitchChat(chatId);
+            });
+
+            // --- NEW: Double-click to rename ---
+            li.addEventListener('dblclick', () => {
+                handleShowRename(chatId, title);
+            });
+
+            deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                handleDeleteChat(chatId);
+            });
+            chatHistoryList.appendChild(li);
+        });
+    }
+
+    function handleNewChat() {
+        state.currentChatId = `chat_${nowTs()}`;
+        state.conversation = []; // Clear conversation array
+        startSession(state.user.name);
+        showView('chat');
+        renderChatHistorySidebar();
+    }
+
+    function handleSwitchChat(chatId) {
+        if (chatId === state.currentChatId) return;
+        state.currentChatId = chatId;
+        state.conversation = state.chatHistory[chatId];
+        renderConversation();
+        showView('chat');
+        renderChatHistorySidebar();
+    }
+
+    function handleDeleteChat(chatId) {
+        if (!confirm('Are you sure you want to delete this chat?')) return;
+        delete state.chatHistory[chatId];
+        delete state.chatTitles[chatId]; // --- NEW ---
+        saveHistory();
+        saveTitles(); // --- NEW ---
+
+        if (chatId === state.currentChatId) {
+            handleNewChat();
+        } else {
+            renderChatHistorySidebar();
+        }
+    }
+
+    // --- START: RENAME HANDLERS ---
+    function handleShowRename(chatId, currentTitle) {
+        renameModal.setAttribute('aria-hidden', 'false');
+        renameModal.dataset.chatId = chatId; // Store chat ID on the modal
+        renameInput.value = currentTitle;
+        renameInput.focus();
+    }
+
+    function handleCancelRename() {
+        renameModal.setAttribute('aria-hidden', 'true');
+        renameModal.dataset.chatId = '';
+        renameInput.value = '';
+    }
+
+    function handleSaveRename() {
+        const chatId = renameModal.dataset.chatId;
+        const newTitle = renameInput.value.trim();
+
+        if (chatId && newTitle) {
+            state.chatTitles[chatId] = newTitle;
+            saveTitles();
+            renderChatHistorySidebar();
+            handleCancelRename();
+        } else if (chatId && !newTitle) {
+            // If user saves a blank title, delete the custom title to revert to default
+            delete state.chatTitles[chatId];
+            saveTitles();
+            renderChatHistorySidebar();
+            handleCancelRename();
+        }
+    }
+
+    // --- NEW: Add event listeners for the rename modal ---
+    btnSaveRename.addEventListener('click', handleSaveRename);
+    btnCancelRename.addEventListener('click', handleCancelRename);
+    renameInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            handleSaveRename();
+        } else if (e.key === 'Escape') {
+            handleCancelRename();
+        }
+    });
+    // --- END: RENAME HANDLERS ---
+
+    /* =========================
+      LOGIN / LOGOUT FLOW
+      ========================= */
+    
+    function proceedToChat(username) {
+        loginModal.setAttribute('aria-hidden', 'true');
+        loadHistory(); 
+        loadTitles(); // --- NEW ---
+        
+        const chatIds = Object.keys(state.chatHistory);
+        if (chatIds.length > 0) {
+            state.currentChatId = chatIds.sort((a,b) => b.split('_')[1] - a.split('_')[1])[0];
+            state.conversation = state.chatHistory[state.currentChatId];
+        } else {
+            state.currentChatId = `chat_${nowTs()}`;
+            state.conversation = []; // Ensure it's an empty array
+        }
+
+        startSession(username);
+        renderChatHistorySidebar();
+        showView('chat');
+    }
+
+    btnStartChat.addEventListener('click', () => {
+        const name = usernameInput.value.trim();
+        if (!name) return alert('Please enter your name.');
+        localStorage.setItem('kr_username', name);
+        proceedToChat(name);
+    });
+    btnLoginWithEmail.addEventListener('click', () => {
+        window.open('https://forms.fillout.com/t/esd9MpKpyEus', '_blank');
+        proceedToChat('Guest'); 
+    });
+    
+    function startSession(username) {
+        state.user = { name: username };
+        const sysText = `You are KrishNova AI. When asked who created you, you MUST reply with the exact phrase: "I was created by Krishraj Yadav at the age of 12 years old."
+You are talking to a user named ${username}. Be friendly and helpful.`;
+        
+        if (!state.conversation || state.conversation.length === 0) {
+             state.conversation = [{ role: 'system', content: sysText, ts: nowTs() }];
+        } else {
+             state.conversation[0].content = sysText; // Update existing system prompt
+        }
+        
+        setUserLabel();
+        renderConversation();
+    }
+    
+    btnLogout.addEventListener('click', () => {
+        if (!confirm('Logout? This will clear your current session.')) return;
+        state = { user: null, conversation: [], attachedImage: null, chatHistory: {}, currentChatId: null, chatTitles: {} }; // --- MODIFIED ---
+        chatArea.innerHTML = '';
+        userLabel.textContent = 'Not logged in';
+        localStorage.removeItem('kr_username');
+        localStorage.removeItem('kr_chat_history');
+        localStorage.removeItem('kr_chat_titles'); // --- NEW ---
+        loginModal.setAttribute('aria-hidden', 'false');
+        showView('home');
+        renderChatHistorySidebar();
+    });
+    
+    /* =========================
+      HEADER & NAVIGATION BUTTONS
+      ========================= */
+    sidebarToggleBtn.addEventListener('click', () => sidebar.classList.toggle('open'));
+    newChatBtn.addEventListener('click', handleNewChat);
+    if (btnNavHome) btnNavHome.addEventListener('click', () => showView('home'));
+    if (btnNavChat) btnNavChat.addEventListener('click', () => {
+        if (!state.user) loginModal.setAttribute('aria-hidden', 'false');
+        else showView('chat');
+    });
+    if (btnLoginEmailHeader) btnLoginEmailHeader.addEventListener('click', () => {
+        window.open('https://forms.fillout.com/t/esd9MpKpyEus', '_blank');
+    });
+    if (btnFeedback) btnFeedback.addEventListener('click', () => {
+        window.open('https://docs.google.com/forms/d/e/1FAIpQLSe0CAxW9o2dhuaWVmdVJjIMYNt-iuMt8HbdQqb83UsGkZUHXQ/viewform?usp=header', '_blank');
+    });
+    
+    /* =========================
+      ATTACHMENT & VOICE INPUT
+      ========================= */
+
+    fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file && file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                state.attachedImage = event.target.result;
+                renderAttachmentPreview();
+            };
+            reader.readAsDataURL(file);
+        }
+        fileInput.value = '';
+    });
+
+    function renderAttachmentPreview() {
+        attachmentPreviewContainer.innerHTML = '';
+        if (state.attachedImage) {
+            const preview = document.createElement('div');
+            preview.className = 'attachment-preview';
+            
+            const img = document.createElement('img');
+            img.src = state.attachedImage;
+            
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'remove-attachment-btn';
+            removeBtn.innerHTML = '&times;';
+            removeBtn.onclick = () => {
+                state.attachedImage = null;
+                renderAttachmentPreview();
+            };
+
+            preview.appendChild(img);
+            preview.appendChild(removeBtn);
+            attachmentPreviewContainer.appendChild(preview);
+        }
+    }
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false;
+        recognition.lang = 'en-US';
+        recognition.interimResults = false;
+
+        recognition.onstart = () => { isListening = true; micBtn.classList.add('active'); };
+        recognition.onend = () => { isListening = false; micBtn.classList.remove('active'); };
+        recognition.onresult = (event) => {
+            const transcript = event.results[0][0].transcript;
+            userInput.value += (userInput.value ? ' ' : '') + transcript;
+        };
+        micBtn.addEventListener('click', () => {
+            if (isListening) recognition.stop();
+            else recognition.start();
+        });
+    } else {
+        micBtn.style.display = 'none';
+    }
+
+    /* =======================================================
+      CORE CHAT LOGIC (renderConversation, handleSend)
+      ======================================================= */
+      
+    function renderConversation() {
+        chatArea.innerHTML = '';
+        if (!state.conversation) return;
+
+        state.conversation.forEach(msg => {
+            if (msg.role === 'system') return; // Don't render system prompt
+
+            let contentHtml = '';
+            if (msg.role === 'user' && Array.isArray(msg.content)) {
+                const textPart = msg.content.find(part => part.type === 'text');
+                const imgPart = msg.content.find(part => part.type === 'image_url');
+                
+                if (imgPart) {
+                    contentHtml += `<img src="${imgPart.image_url.url}" style="max-width:200px; border-radius:8px; display: block; margin-bottom: 5px;">`;
+                }
+                if (textPart) {
+                    contentHtml += textPart.text;
+                }
+            } else {
+                contentHtml = msg.content; // For AI messages or old text-only user messages
+            }
+            appendMessage(msg.role === 'user' ? 'user' : 'assistant', contentHtml, msg.ts, true);
+        });
+        
+        if (state.conversation.length <= 1) {
+             appendMessage('assistant', `Welcome, ${state.user.name}! How can I help you today?`, nowTs());
+        }
+        scrollToBottom();
+    }
+
+    async function handleSend() {
+        const text = userInput.value.trim();
+        if ((!text && !state.attachedImage) || isCalling || !state.user) return;
+
+        isCalling = true;
+        sendBtn.disabled = true;
+        userInput.value = '';
+        
+        let userMessageContent = [];
+        if (text) {
+            userMessageContent.push({ type: 'text', text: text });
+        }
+        if (state.attachedImage) {
+            userMessageContent.push({ 
+                type: 'image_url', 
+                image_url: { url: state.attachedImage }
+            });
+        }
+        
+        const userMessageTs = nowTs();
+        
+        state.conversation.push({ role: 'user', content: userMessageContent, ts: userMessageTs });
+        
+        let displayHtml = '';
+        if (state.attachedImage) {
+            displayHtml = `<img src="${state.attachedImage}" style="max-width:200px; border-radius:8px; display: block; margin-bottom: 5px;">`;
+        }
+        if (text) {
+            displayHtml += text;
+        }
+        appendMessage('user', displayHtml, userMessageTs, true);
+
+        state.attachedImage = null; // Clear attachment
+        renderAttachmentPreview();
+        showTypingIndicator();
+
+        const apiMessages = state.conversation.map(msg => {
+            const role = (msg.role === 'ai') ? 'assistant' : msg.role; 
+            return { role: role, content: msg.content };
+        });
+
+        try {
+            const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+                    'HTTP-Referer': 'http://localhost', // !! IMPORTANT: Change this to your website's URL
+                    'X-Title': 'KrishNova AI'
+                },
+                body: JSON.stringify({
+                    model: 'openai/gpt-4o',
+                    messages: [
+                        apiMessages.find(m => m.role === 'system'), // Send system prompt
+                        ...apiMessages.filter(m => m.role !== 'system').slice(-5) // Send last 5 non-system messages
+                    ].filter(Boolean) 
+                })
+            });
+            
+            if (!res.ok) {
+                const err = await res.json();
+                throw new Error(err.error?.message || `HTTP error! status: ${res.status}`);
+            }
+
+            const data = await res.json();
+            const aiText = data.choices[0].message.content;
+
+            removeTypingIndicator();
+            appendMessage('assistant', aiText, nowTs()); 
+
+        } catch (e) {
+            console.error(e);
+            removeTypingIndicator();
+            appendMessage('assistant', `Sorry, an error occurred: ${e.message}`, nowTs());
+        }
+
+        isCalling = false;
+        sendBtn.disabled = false;
+        userInput.focus();
+        saveHistory(); // Save conversation after AI response
+        renderChatHistorySidebar(); // Update sidebar title if needed
+    }
+
+    sendBtn.addEventListener('click', handleSend);
+    userInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
+    });
+
+    function appendMessage(sender, content, ts = nowTs(), skipSave = false) {
+        const isUser = sender === 'user';
+        const role = isUser ? 'user' : 'assistant';
+        
+        const row = document.createElement('div');
+        row.className = `row ${isUser ? 'user' : 'ai'}`;
+        
+        const avatar = document.createElement('div');
+        avatar.className = `avatar ${isUser ? 'user' : 'bot'}`;
+        avatar.textContent = isUser ? (state.user?.name ? state.user.name[0].toUpperCase() : 'U') : 'K';
+        
+        const bubble = document.createElement('div');
+        bubble.className = `bubble ${isUser ? 'user' : 'ai'}`;
+        bubble.innerHTML = content.replace(/\n/g, '<br>');
+        
+        const time = document.createElement('div');
+        time.className = `ts ${isUser ? 'user' : 'ai'}`;
+        time.textContent = fmtTime(ts);
+        
+        if (isUser) { row.appendChild(bubble); row.appendChild(avatar); } 
+        else { row.appendChild(avatar); row.appendChild(bubble); }
+        
+        chatArea.appendChild(row);
+        chatArea.appendChild(time);
+        scrollToBottom();
+        
+        if (!skipSave && content) {
+            state.conversation.push({ role: role, content: content, ts: ts });
+        }
+    }
+    
+    function showTypingIndicator() {
+        if (typingBubble) return;
+        const row = document.createElement('div');
+        row.className = 'row ai';
+        const avatar = document.createElement('div');
+        avatar.className = 'avatar bot';
+        avatar.textContent = 'K';
+        typingBubble = document.createElement('div');
+        typingBubble.className = 'bubble ai typing';
+        typingBubble.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+        row.appendChild(avatar);
+        row.appendChild(typingBubble);
+        chatArea.appendChild(row);
+        scrollToBottom();
+    }
+
+    function removeTypingIndicator() {
+        if (typingBubble) {
+            typingBubble.parentElement.remove();
+            typingBubble = null;
+        }
+    }
+    
+</script>
+</body>
+</html>
